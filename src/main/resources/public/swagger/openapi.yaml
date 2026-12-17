@@ -1,0 +1,307 @@
+openapi: 3.0.0
+info:
+  title: OpenBilim API
+  description: Интерактивная спецификация методов серверной части образовательной платформы OpenBilim.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080
+    description: Локальный сервер разработки
+
+tags:
+  - name: Авторизация
+    description: Эндпоинты для работы с пользователями и JWT-токенами
+  - name: Тесты
+    description: Получение списка тестов
+  - name: Прохождение тестов (Сессии)
+    description: Получение заданий и отправка ответов
+  - name: Аналитика
+    description: ИИ-наставник и статистика
+
+paths:
+  # ================= АВТОРИЗАЦИЯ =================
+  /auth:
+    post:
+      tags: [Авторизация]
+      summary: Авторизация пользователя
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginDTO'
+      responses:
+        '200':
+          description: Успешная авторизация, возвращает JWT-токен
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: "eyJhbGciOiJIUzI1NiIsInR5c..."
+
+  /validate:
+    post:
+      tags: [Авторизация]
+      summary: Проверка валидности токена
+      requestBody:
+        required: true
+        content:
+          text/plain:
+            schema:
+              type: string
+              description: JWT Токен
+      responses:
+        '200':
+          description: Возвращает true или false
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: "true"
+
+  /getUserData:
+    post:
+      tags: [Авторизация]
+      summary: Получение данных пользователя по токену
+      requestBody:
+        required: true
+        content:
+          text/plain:
+            schema:
+              type: string
+              description: JWT Токен
+      responses:
+        '200':
+          description: Данные пользователя
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserDTO'
+
+  # ================= ТЕСТЫ =================
+  /getAvailableTests:
+    post:
+      tags: [Тесты]
+      summary: Получить список доступных тестов
+      requestBody:
+        required: true
+        content:
+          text/plain:
+            schema:
+              type: string
+              description: JWT Токен
+      responses:
+        '200':
+          description: Список тестов
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvailableTests'
+
+  /getUnfinishedTests:
+    post:
+      tags: [Тесты]
+      summary: Получить список незавершенных сессий пользователя
+      requestBody:
+        required: true
+        content:
+          text/plain:
+            schema:
+              type: string
+              description: JWT Токен
+      responses:
+        '200':
+          description: Данные незавершенного теста или сообщение об их отсутствии
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TestDTO'
+
+  # ================= СЕССИИ (ПРОХОЖДЕНИЕ) =================
+  /{session_id}/getTask:
+    get:
+      tags: [Прохождение тестов (Сессии)]
+      summary: Получить следующее задание или результат теста
+      parameters:
+        - name: session_id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: ID текущей сессии
+      responses:
+        '200':
+          description: DTO задания (с вариантами ответов или текстовое) либо результат, если заданий больше нет.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskDTO'
+
+  /{session_id}/textAns/ans:
+    post:
+      tags: [Прохождение тестов (Сессии)]
+      summary: Отправить текстовый ответ
+      parameters:
+        - name: session_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnswerRequest'
+      responses:
+        '200':
+          description: Возвращает оценку правильности ответа (true/false)
+          content:
+            text/plain:
+              schema:
+                type: string
+
+  /{session_id}/singleChoise/ans:
+    post:
+      tags: [Прохождение тестов (Сессии)]
+      summary: Отправить ответ с единственным правильным вариантом
+      parameters:
+        - name: session_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnswerRequest'
+      responses:
+        '200':
+          description: Возвращает оценку правильности ответа (true/false)
+          content:
+            text/plain:
+              schema:
+                type: string
+
+  /{session_id}/multiChoise/ans:
+    post:
+      tags: [Прохождение тестов (Сессии)]
+      summary: Отправить ответ с несколькими правильными вариантами
+      parameters:
+        - name: session_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnswerRequest'
+      responses:
+        '200':
+          description: Возвращает оценку правильности ответа (true/false)
+          content:
+            text/plain:
+              schema:
+                type: string
+
+  # ================= АНАЛИТИКА =================
+  /getStudentAnalytics:
+    post:
+      tags: [Аналитика]
+      summary: Получить совет от ИИ-наставника на основе пройденных тестов
+      description: Обращается к локальной LLM Ollama с результатами пользователя из SQLite.
+      requestBody:
+        required: true
+        content:
+          text/plain:
+            schema:
+              type: string
+              description: JWT Токен пользователя
+      responses:
+        '200':
+          description: Сгенерированный текстовый совет
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: "Хороший старт! Тебе стоит лучше разобраться с наследованием в Java."
+
+# ================= СХЕМЫ ДАННЫХ =================
+components:
+  schemas:
+    LoginDTO:
+      type: object
+      properties:
+        login:
+          type: string
+          example: "1@mail.ru"
+        password:
+          type: string
+          example: "123"
+
+    UserDTO:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        group:
+          type: string
+
+    TestDTO:
+      type: object
+      properties:
+        subject:
+          type: string
+        testName:
+          type: string
+        tasksNumber:
+          type: integer
+        test_id:
+          type: string
+
+    AvailableTests:
+      type: object
+      properties:
+        tests:
+          type: array
+          items:
+            $ref: '#/components/schemas/TestDTO'
+
+    TaskDTO:
+      type: object
+      description: Схема зависит от типа задания (TextTaskDTO, ChoiseTaskDTO или TestResultDTO)
+      properties:
+        type:
+          type: string
+          example: "SingleChoise"
+        taskText:
+          type: string
+          example: "Какой модификатор доступа..."
+        options:
+          type: array
+          items:
+            type: string
+          example: ["public", "private", "protected"]
+        score:
+          type: number
+          description: Присутствует, если тест завершен
+        maxScore:
+          type: number
+          description: Присутствует, если тест завершен
+
+    AnswerRequest:
+      type: object
+      properties:
+        userToken:
+          type: string
+          description: JWT Токен пользователя
+        answer:
+          type: string
+          description: "Для текста: строка. Для одиночного: '2'. Для множественного: '0,2,3'"
+          example: "2"
